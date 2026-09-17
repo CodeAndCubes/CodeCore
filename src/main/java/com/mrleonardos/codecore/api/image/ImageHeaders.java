@@ -1,9 +1,9 @@
-package com.mrleonardos.codecore.api.client.image;
+package com.mrleonardos.codecore.api.image;
 
 import java.io.IOException;
 
 /**
- * Размеры картинки из самих байтов, до всякого декодирования.
+ * Размеры и кадры картинки из самих байтов, до всякого декодирования.
  *
  * <p>
  * Файл в пару сотен килобайт может разворачиваться в сотни мегапикселей, и пиксельный потолок должен
@@ -13,6 +13,10 @@ import java.io.IOException;
  * Нераспознанная магия не считается ошибкой: она означает формат вне трёх встроенных, например webp
  * или bmp, и {@link #read} возвращает {@code null}. А вот файл, который назвался знакомым форматом,
  * но с битым заголовком, отвергается исключением.
+ *
+ * <p>
+ * У gif в {@link Header} ещё и число кадров: обход блоков идёт до признака конца, обрыва данных или
+ * лимита блоков, и насчитанным считается то, что успели пройти. Потолок кадров решает потребитель.
  */
 public final class ImageHeaders {
 
@@ -23,15 +27,24 @@ public final class ImageHeaders {
     private static final int PNG_HEADER = 24;
     private static final int GIF_WIDTH = 6;
     private static final int GIF_HEIGHT = 8;
-    private static final int GIF_HEADER = 10;
+    private static final int GIF_PACKED = 10;
+    private static final int GIF_HEADER = 13;
+    private static final int GIF_TRAILER = 0x3B;
+    private static final int GIF_EXTENSION = 0x21;
+    private static final int GIF_IMAGE = 0x2C;
+    private static final int GIF_COLOR_TABLE = 3;
+    private static final int GIF_TABLE_SIZES = 8;
+    private static final int GIF_DESCRIPTOR = 9;
+    private static final int GIF_LOCAL_PACKED = 8;
+    static final int MAX_BLOCKS = 1 << 16;
 
     private ImageHeaders() {}
 
     /**
      * Прочитать заголовок.
      *
-     * @return формат и размеры или {@code null}, если магия не png, jpeg и gif
-     * @throws IOException если файл назвался знакомым форматом, но заголовок битый
+     * @return формат, размеры и кадры или {@code null}, если магия не png, jpeg и gif
+     * @throws IOException если файл назвался знакомым форматом, но заголовок битой или кадров нет
      */
     public static Header read(byte[] data) throws IOException {
         if (data.length >= PNG_HEADER && (data[0] & 0xFF) == 0x89
@@ -54,17 +67,19 @@ public final class ImageHeaders {
         return null;
     }
 
-    /** Прочитанный заголовок: формат и размеры. */
+    /** Прочитанный заголовок: формат, размеры и кадры. */
     public static final class Header {
 
         private final Format format;
         private final int width;
         private final int height;
+        private final int frames;
 
-        private Header(Format format, int width, int height) {
+        private Header(Format format, int width, int height, int frames) {
             this.format = format;
             this.width = width;
             this.height = height;
+            this.frames = frames;
         }
 
         /** Формат, к которому относится заголовок. */
@@ -80,6 +95,11 @@ public final class ImageHeaders {
         /** Высота, заявленная в заголовке. */
         public int height() {
             return height;
+        }
+
+        /** Число кадров: у png и jpeg всегда один, у gif столько, сколько насчитано в заголовке. */
+        public int frames() {
+            return frames;
         }
     }
 
@@ -101,7 +121,7 @@ public final class ImageHeaders {
             || data[PNG_IHDR + 3] != 'R') {
             throw new IOException("PNG does not start with an IHDR chunk");
         }
-        return sized(Format.PNG, intBigEndian(data, PNG_WIDTH), intBigEndian(data, PNG_HEIGHT));
+        return sized(Format.PNG, intBigEndian(data, PNG_WIDTH), intBigEndian(data, PNG_HEIGHT), 1);
     }
 
     private static Header jpeg(byte[] data) throws IOException {
@@ -135,7 +155,7 @@ public final class ImageHeaders {
                 if (segmentLength < 7) {
                     throw new IOException("Truncated JPEG frame header");
                 }
-                return sized(Format.JPEG, shortBigEndian(data, offset + 5), shortBigEndian(data, offset + 3));
+                return sized(Format.JPEG, shortBigEndian(data, offset + 5), shortBigEndian(data, offset + 3), 1);
             }
             if (marker == 0xDA) {
                 break;
@@ -148,14 +168,64 @@ public final class ImageHeaders {
     private static Header gif(byte[] data) throws IOException {
         int width = shortLittleEndian(data, GIF_WIDTH);
         int height = shortLittleEndian(data, GIF_HEIGHT);
-        return sized(Format.GIF, width, height);
+        int packed = data[GIF_PACKED] & 0xFF;
+        int offset = GIF_HEADER;
+        if ((packed & 0x80) != 0) {
+            offset += GIF_COLOR_TABLE * (1 << ((packed & 0x07) + 1));
+        }
+        int frames = 0;
+        for (int blocks = 0; offset < data.length && blocks < MAX_BLOCKS; blocks++) {
+            int blockType = data[offset++] & 0xFF;
+            if (blockType == GIF_TRAILER) {
+                break;
+            }
+            if (blockType == GIF_EXTENSION) {
+                if (offset >= data.length) {
+                    break;
+                }
+                offset++;
+                offset = skipSubBlocks(data, offset);
+            } else if (blockType == GIF_IMAGE) {
+                if (offset + GIF_DESCRIPTOR > data.length) {
+                    break;
+                }
+                int localPacked = data[offset + GIF_LOCAL_PACKED] & 0xFF;
+                offset += GIF_DESCRIPTOR;
+                if ((localPacked & 0x80) != 0) {
+                    offset += GIF_COLOR_TABLE * (1 << ((localPacked & 0x07) + 1));
+                }
+                if (offset >= data.length) {
+                    break;
+                }
+                offset++;
+                offset = skipSubBlocks(data, offset);
+                frames++;
+            } else {
+                break;
+            }
+        }
+        if (frames == 0) {
+            throw new IOException("GIF contains no frames");
+        }
+        return sized(Format.GIF, width, height, frames);
     }
 
-    private static Header sized(Format format, int width, int height) throws IOException {
+    private static int skipSubBlocks(byte[] data, int offset) {
+        while (offset < data.length) {
+            int size = data[offset++] & 0xFF;
+            if (size == 0) {
+                return offset;
+            }
+            offset += size;
+        }
+        return offset;
+    }
+
+    private static Header sized(Format format, int width, int height, int frames) throws IOException {
         if (width <= 0 || height <= 0) {
             throw new IOException("Image reports a non positive size: " + width + "x" + height);
         }
-        return new Header(format, width, height);
+        return new Header(format, width, height, frames);
     }
 
     private static int intBigEndian(byte[] data, int offset) {

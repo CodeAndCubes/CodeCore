@@ -12,8 +12,8 @@ import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
 
-import com.mrleonardos.codecore.api.client.image.ImageHeaders;
 import com.mrleonardos.codecore.api.client.image.ImageLimits;
+import com.mrleonardos.codecore.api.image.ImageHeaders;
 
 /**
  * Разбирает байты в картинку.

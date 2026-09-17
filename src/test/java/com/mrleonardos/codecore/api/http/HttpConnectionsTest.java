@@ -1,4 +1,4 @@
-package com.mrleonardos.codecore.internal.client;
+package com.mrleonardos.codecore.api.http;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -14,7 +14,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.mrleonardos.codecore.api.client.image.ImageLimits;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 
@@ -23,12 +22,13 @@ class HttpConnectionsTest {
     private static final byte[] BODY = "cached image bytes".getBytes(StandardCharsets.UTF_8);
     private static final int MAX_BYTES = 64 * 1024;
 
+    private static final HostPolicy OPEN = HostPolicy.of(false, Collections.<String>emptyList());
+    private static final HostPolicy STRICT = HostPolicy.of(true, Collections.<String>emptyList());
+
     private HttpServer server;
-    private ImageLimits saved;
 
     @BeforeEach
     void startServer() throws IOException {
-        saved = ImageLimits.current();
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/ok", exchange -> respond(exchange, 200, BODY));
         server.createContext("/moved", exchange -> {
@@ -49,82 +49,54 @@ class HttpConnectionsTest {
         server.createContext("/empty", exchange -> respond(exchange, 200, new byte[0]));
         server.createContext("/chunked", exchange -> respondChunked(exchange, BODY));
         server.start();
-        ImageLimits.install(
-            new ImageLimits(
-                ImageLimits.MAX_BYTES,
-                ImageLimits.MAX_SOURCE_PIXELS,
-                ImageLimits.MAX_SIZE,
-                ImageLimits.MAX_HANDLES,
-                2000,
-                2000,
-                ImageLimits.MAX_DISK_CACHE_BYTES,
-                false,
-                Collections.<String>emptyList()));
     }
 
     @AfterEach
     void stopServer() {
         server.stop(0);
-        ImageLimits.install(saved);
     }
 
     @Test
     @DisplayName("обычный ответ читается целиком")
     void plainResponseIsRead() throws IOException {
-        assertArrayEquals(BODY, HttpConnections.read(root() + "/ok", MAX_BYTES, "image/*"));
+        assertArrayEquals(BODY, HttpConnections.read(root() + "/ok", OPEN, MAX_BYTES, "image/*"));
     }
 
     @Test
     @DisplayName("относительный и абсолютный редирект следуются")
     void redirectsAreFollowed() throws IOException {
-        assertArrayEquals(BODY, HttpConnections.read(root() + "/moved", MAX_BYTES, null), "относительный");
-        assertArrayEquals(BODY, HttpConnections.read(root() + "/far", MAX_BYTES, null), "абсолютный");
+        assertArrayEquals(BODY, HttpConnections.read(root() + "/moved", OPEN, MAX_BYTES, null), "относительный");
+        assertArrayEquals(BODY, HttpConnections.read(root() + "/far", OPEN, MAX_BYTES, null), "абсолютный");
     }
 
     @Test
     @DisplayName("кольцо редиректов обрывается по потолку переходов")
     void redirectLoopIsCut() {
-        assertThrows(IOException.class, () -> HttpConnections.read(root() + "/circle", MAX_BYTES, null));
+        assertThrows(IOException.class, () -> HttpConnections.read(root() + "/circle", OPEN, MAX_BYTES, null));
     }
 
     @Test
     @DisplayName("пустой ответ не проходит за картинку")
     void emptyResponseIsRefused() {
-        assertThrows(IOException.class, () -> HttpConnections.read(root() + "/empty", MAX_BYTES, null));
+        assertThrows(IOException.class, () -> HttpConnections.read(root() + "/empty", OPEN, MAX_BYTES, null));
     }
 
     @Test
     @DisplayName("заявленный объём сверх предела обрывает чтение до первого байта")
     void declaredOversizeIsRefused() {
-        assertThrows(IOException.class, () -> HttpConnections.read(root() + "/ok", BODY.length - 1, null));
+        assertThrows(IOException.class, () -> HttpConnections.read(root() + "/ok", OPEN, BODY.length - 1, null));
     }
 
     @Test
     @DisplayName("объём без заявленной длины меряется по прочитанным байтам")
     void chunkedOversizeIsRefused() {
-        assertThrows(IOException.class, () -> HttpConnections.read(root() + "/chunked", BODY.length - 1, null));
+        assertThrows(IOException.class, () -> HttpConnections.read(root() + "/chunked", OPEN, BODY.length - 1, null));
     }
 
     @Test
-    @DisplayName("приватная сеть не трогается, пока флаг не снят")
+    @DisplayName("приватная сеть не трогается строгой политикой")
     void privateNetworkStaysClosed() {
-        ImageLimits unblocked = ImageLimits.current();
-        ImageLimits.install(
-            new ImageLimits(
-                ImageLimits.MAX_BYTES,
-                ImageLimits.MAX_SOURCE_PIXELS,
-                ImageLimits.MAX_SIZE,
-                ImageLimits.MAX_HANDLES,
-                2000,
-                2000,
-                ImageLimits.MAX_DISK_CACHE_BYTES,
-                true,
-                Collections.<String>emptyList()));
-        try {
-            assertThrows(IOException.class, () -> HttpConnections.read(root() + "/ok", MAX_BYTES, null));
-        } finally {
-            ImageLimits.install(unblocked);
-        }
+        assertThrows(IOException.class, () -> HttpConnections.read(root() + "/ok", STRICT, MAX_BYTES, null));
     }
 
     private String root() {

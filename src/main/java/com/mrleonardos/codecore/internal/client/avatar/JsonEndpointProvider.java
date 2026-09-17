@@ -15,7 +15,7 @@ import com.google.gson.JsonParser;
 import com.mrleonardos.codecore.api.client.avatar.AvatarProvider;
 import com.mrleonardos.codecore.api.client.image.ImageLimits;
 import com.mrleonardos.codecore.api.client.image.ImageSource;
-import com.mrleonardos.codecore.internal.client.HttpConnections;
+import com.mrleonardos.codecore.internal.client.ClientHttp;
 
 /**
  * Аватар через промежуточный запрос: сначала json, в нём адрес картинки.
@@ -104,7 +104,7 @@ final class JsonEndpointProvider implements AvatarProvider {
     }
 
     private JsonElement request(String endpoint) throws IOException {
-        byte[] body = HttpConnections.read(endpoint, MAX_RESPONSE_BYTES, "application/json");
+        byte[] body = ClientHttp.read(endpoint, MAX_RESPONSE_BYTES, "application/json");
         return new JsonParser().parse(new String(body, StandardCharsets.UTF_8));
     }
 

@@ -4,7 +4,7 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -97,7 +97,7 @@ final class ImageDiskCache {
         try {
             Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING);
             Files.move(hashTemporary, hash, StandardCopyOption.REPLACE_EXISTING);
-        } catch (FileAlreadyExistsException lost) {
+        } catch (FileSystemException lost) {
             delete(temporary);
             delete(hashTemporary);
         }

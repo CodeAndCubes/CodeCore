@@ -1,4 +1,4 @@
-package com.mrleonardos.codecore.internal.client;
+package com.mrleonardos.codecore.api.http;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -8,12 +8,9 @@ import java.io.IOException;
 import java.net.InetAddress;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.List;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-
-import com.mrleonardos.codecore.api.client.image.ImageLimits;
 
 class HostPolicyTest {
 
@@ -99,102 +96,64 @@ class HostPolicyTest {
     @Test
     @DisplayName("пустой список допускает любые хосты, точка впереди допускает поддомены")
     void allowListMatchesHosts() {
-        assertTrue(HostPolicy.hostAllowed("any.host", null), "без списка");
-        assertTrue(HostPolicy.hostAllowed("any.host", Collections.<String>emptyList()), "пустой список");
+        assertTrue(
+            HostPolicy.of(false, null)
+                .hostAllowed("any.host"),
+            "без списка");
+        assertTrue(
+            HostPolicy.of(false, Collections.<String>emptyList())
+                .hostAllowed("any.host"),
+            "пустой список");
 
-        List<String> exact = Arrays.asList("example.com");
-        assertTrue(HostPolicy.hostAllowed("example.com", exact), "точное имя");
-        assertFalse(HostPolicy.hostAllowed("img.example.com", exact), "поддомен мимо точного имени");
+        HostPolicy exact = HostPolicy.of(false, Arrays.asList("example.com"));
+        assertTrue(exact.hostAllowed("example.com"), "точное имя");
+        assertFalse(exact.hostAllowed("img.example.com"), "поддомен мимо точного имени");
 
-        List<String> wide = Arrays.asList(".example.com");
-        assertTrue(HostPolicy.hostAllowed("example.com", wide), "сам домен");
-        assertTrue(HostPolicy.hostAllowed("img.example.com", wide), "поддомен");
-        assertTrue(HostPolicy.hostAllowed("deep.IMG.Example.COM", wide), "регистр не важен");
-        assertFalse(HostPolicy.hostAllowed("notexample.com", wide), "чужой суффикс не проходит");
+        HostPolicy wide = HostPolicy.of(false, Arrays.asList(".example.com"));
+        assertTrue(wide.hostAllowed("example.com"), "сам домен");
+        assertTrue(wide.hostAllowed("img.example.com"), "поддомен");
+        assertTrue(wide.hostAllowed("deep.IMG.Example.COM"), "регистр не важен");
+        assertFalse(wide.hostAllowed("notexample.com"), "чужой суффикс не проходит");
 
-        List<String> sparse = Arrays.asList("", null, "other.net");
-        assertTrue(HostPolicy.hostAllowed("other.net", sparse), "пустые записи пропускаются");
-        assertFalse(HostPolicy.hostAllowed("example.com", sparse), "остальные закрыты");
+        HostPolicy sparse = HostPolicy.of(false, Arrays.asList("", null, "other.net"));
+        assertTrue(sparse.hostAllowed("other.net"), "пустые записи пропускаются");
+        assertFalse(sparse.hostAllowed("example.com"), "остальные закрыты");
     }
 
     @Test
     @DisplayName("хвостовая точка полного имени не мешает сравнению")
     void trailingDotIsIgnored() {
-        List<String> wide = Arrays.asList(".example.com");
-        assertTrue(HostPolicy.hostAllowed("example.com.", wide), "сам домен с точкой");
-        assertTrue(HostPolicy.hostAllowed("img.example.com.", wide), "поддомен с точкой");
-        assertFalse(HostPolicy.hostAllowed("other.net.", wide), "чужой с точкой всё равно чужой");
+        HostPolicy wide = HostPolicy.of(false, Arrays.asList(".example.com"));
+        assertTrue(wide.hostAllowed("example.com."), "сам домен с точкой");
+        assertTrue(wide.hostAllowed("img.example.com."), "поддомен с точкой");
+        assertFalse(wide.hostAllowed("other.net."), "чужой с точкой всё равно чужой");
 
-        List<String> dotted = Arrays.asList(".example.com.");
-        assertTrue(HostPolicy.hostAllowed("img.example.com", dotted), "точка в записи списка");
+        HostPolicy dotted = HostPolicy.of(false, Arrays.asList(".example.com."));
+        assertTrue(dotted.hostAllowed("img.example.com"), "точка в записи списка");
 
-        List<String> exact = Arrays.asList("example.com");
-        assertTrue(HostPolicy.hostAllowed("Example.COM.", exact), "точный хост с точкой и регистром");
+        HostPolicy exact = HostPolicy.of(false, Arrays.asList("example.com"));
+        assertTrue(exact.hostAllowed("Example.COM."), "точный хост с точкой и регистром");
     }
 
     @Test
     @DisplayName("адрес с приватным адресом не проходит, пока флаг не снят")
     void privateAddressIsRefusedWhileBlocked() throws IOException {
-        ImageLimits saved = ImageLimits.current();
-        ImageLimits.install(
-            new ImageLimits(
-                ImageLimits.MAX_BYTES,
-                ImageLimits.MAX_SOURCE_PIXELS,
-                ImageLimits.MAX_SIZE,
-                ImageLimits.MAX_HANDLES,
-                2000,
-                2000,
-                ImageLimits.MAX_DISK_CACHE_BYTES,
-                true,
-                Collections.<String>emptyList()));
-        try {
-            assertThrows(IOException.class, () -> HostPolicy.check("http://127.0.0.1/avatar.png"), "loopback");
-            assertThrows(IOException.class, () -> HostPolicy.check("http://10.0.0.1/avatar.png"), "site local");
-            assertThrows(IOException.class, () -> HostPolicy.check("http://[fd00::1]/avatar.png"), "ula");
-            assertThrows(IOException.class, () -> HostPolicy.check("ftp://127.0.0.1/avatar.png"), "чужой протокол");
-        } finally {
-            ImageLimits.install(saved);
-        }
+        HostPolicy strict = HostPolicy.of(true, Collections.<String>emptyList());
+        assertThrows(IOException.class, () -> strict.check("http://127.0.0.1/avatar.png"), "loopback");
+        assertThrows(IOException.class, () -> strict.check("http://10.0.0.1/avatar.png"), "site local");
+        assertThrows(IOException.class, () -> strict.check("http://[fd00::1]/avatar.png"), "ula");
+        assertThrows(IOException.class, () -> strict.check("ftp://127.0.0.1/avatar.png"), "чужой протокол");
 
-        ImageLimits.install(
-            new ImageLimits(
-                ImageLimits.MAX_BYTES,
-                ImageLimits.MAX_SOURCE_PIXELS,
-                ImageLimits.MAX_SIZE,
-                ImageLimits.MAX_HANDLES,
-                2000,
-                2000,
-                ImageLimits.MAX_DISK_CACHE_BYTES,
-                false,
-                Collections.<String>emptyList()));
-        try {
-            HostPolicy.check("http://127.0.0.1/avatar.png");
-        } finally {
-            ImageLimits.install(saved);
-        }
+        HostPolicy lax = HostPolicy.of(false, Collections.<String>emptyList());
+        lax.check("http://127.0.0.1/avatar.png");
     }
 
     @Test
     @DisplayName("непустой список оставляет только перечисленные хосты")
     void allowListLimitsChecks() throws IOException {
-        ImageLimits saved = ImageLimits.current();
-        ImageLimits.install(
-            new ImageLimits(
-                ImageLimits.MAX_BYTES,
-                ImageLimits.MAX_SOURCE_PIXELS,
-                ImageLimits.MAX_SIZE,
-                ImageLimits.MAX_HANDLES,
-                2000,
-                2000,
-                ImageLimits.MAX_DISK_CACHE_BYTES,
-                false,
-                Arrays.asList(".example.com")));
-        try {
-            HostPolicy.check("https://img.example.com/a.png");
-            assertThrows(IOException.class, () -> HostPolicy.check("http://127.0.0.1/a.png"), "не из списка");
-        } finally {
-            ImageLimits.install(saved);
-        }
+        HostPolicy narrowed = HostPolicy.of(false, Arrays.asList(".example.com"));
+        narrowed.check("https://img.example.com/a.png");
+        assertThrows(IOException.class, () -> narrowed.check("http://127.0.0.1/a.png"), "не из списка");
     }
 
     private static byte[] bytes(int... groups) {

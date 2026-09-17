@@ -38,14 +38,34 @@ public final class ProgressiveTexture {
     private boolean disposed;
 
     public ProgressiveTexture(int[] pixels, int width, int height, boolean smooth) {
-        this.levels = ImageMipmaps.chain(pixels, width, height);
+        this(ImageMipmaps.chain(pixels, width, height), width, height, smooth);
+    }
+
+    /**
+     * Текстура с готовой цепочкой уровней: {@code levels[0]} это исходные пиксели, дальше половинные
+     * уровни. Одноуровневая цепочка подходит атласу кадров анимации: мипмапы усредняли бы соседние кадры
+     * в один мусор.
+     *
+     * @throws IllegalArgumentException если уровней нет или длина уровня не сходится с половинным делением
+     *                                  сторон
+     */
+    public ProgressiveTexture(int[][] levels, int width, int height, boolean smooth) {
+        if (levels.length == 0) {
+            throw new IllegalArgumentException("Texture needs at least one level");
+        }
+        long counted = 0L;
+        for (int level = 0; level < levels.length; level++) {
+            int levelPixels = ImageMipmaps.width(level, width) * ImageMipmaps.height(level, height);
+            if (levels[level].length != levelPixels) {
+                throw new IllegalArgumentException(
+                    "Level " + level + " holds " + levels[level].length + " pixels instead of " + levelPixels);
+            }
+            counted += levelPixels;
+        }
+        this.levels = levels;
         this.baseWidth = width;
         this.baseHeight = height;
         this.smooth = smooth;
-        long counted = 0L;
-        for (int level = 0; level < levels.length; level++) {
-            counted += (long) ImageMipmaps.width(level, width) * ImageMipmaps.height(level, height);
-        }
         this.totalPixels = Math.max(1L, counted);
     }
 

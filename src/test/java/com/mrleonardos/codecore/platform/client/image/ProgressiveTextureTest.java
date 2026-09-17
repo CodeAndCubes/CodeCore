@@ -44,4 +44,37 @@ class ProgressiveTextureTest {
         assertThrows(IllegalStateException.class, texture::uploadStep);
         assertThrows(IllegalStateException.class, texture::bind);
     }
+
+    @Test
+    @DisplayName("одноуровневая цепочка принимается как есть, новых уровней не строится")
+    void singleLevelChainIsAccepted() {
+        ProgressiveTexture texture = new ProgressiveTexture(new int[][] { new int[16 * 16] }, 16, 16, false);
+
+        assertFalse(texture.isReady());
+        assertEquals(0.0F, texture.uploadProgress(), 0.0F);
+    }
+
+    @Test
+    @DisplayName("готовая многоуровневая цепочка принимается вместе с половинными уровнями")
+    void readyChainIsAccepted() {
+        int[][] chain = ImageMipmaps.chain(new int[16 * 16], 16, 16);
+
+        ProgressiveTexture texture = new ProgressiveTexture(chain, 16, 16, true);
+
+        assertFalse(texture.isReady());
+    }
+
+    @Test
+    @DisplayName("уровень не в свой размер не проходит")
+    void mismatchedLevelIsRejected() {
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> new ProgressiveTexture(new int[][] { new int[10] }, 16, 16, false));
+    }
+
+    @Test
+    @DisplayName("пустая цепочка не проходит")
+    void emptyChainIsRejected() {
+        assertThrows(IllegalArgumentException.class, () -> new ProgressiveTexture(new int[0][], 16, 16, false));
+    }
 }

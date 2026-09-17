@@ -7,7 +7,7 @@ import java.nio.file.Paths;
 
 import com.mrleonardos.codecore.api.client.image.ImageLimits;
 import com.mrleonardos.codecore.api.client.image.ImageSource;
-import com.mrleonardos.codecore.internal.client.HttpConnections;
+import com.mrleonardos.codecore.internal.client.ClientHttp;
 
 /**
  * Достаёт байты картинки: из сети или с диска.
@@ -28,7 +28,7 @@ final class ImageFetcher {
     }
 
     private static byte[] download(String address) throws IOException {
-        return HttpConnections.read(
+        return ClientHttp.read(
             address,
             ImageLimits.current()
                 .maxBytes(),
