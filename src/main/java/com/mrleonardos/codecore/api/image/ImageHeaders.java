@@ -98,7 +98,7 @@ public final class ImageHeaders {
         }
 
         /** Число кадров: у png и jpeg всегда один, у gif столько, сколько насчитано в заголовке. */
-        public int frames() {
+        public int frameCount() {
             return frames;
         }
     }

@@ -25,7 +25,7 @@ class ImageHeadersTest {
         assertEquals(ImageHeaders.Format.PNG, header.format());
         assertEquals(8, header.width());
         assertEquals(5, header.height());
-        assertEquals(1, header.frames());
+        assertEquals(1, header.frameCount());
     }
 
     @Test
@@ -48,7 +48,7 @@ class ImageHeadersTest {
         assertEquals(ImageHeaders.Format.JPEG, header.format());
         assertEquals(300, header.width());
         assertEquals(200, header.height());
-        assertEquals(1, header.frames());
+        assertEquals(1, header.frameCount());
     }
 
     @Test
@@ -67,7 +67,7 @@ class ImageHeadersTest {
         assertEquals(ImageHeaders.Format.GIF, header.format());
         assertEquals(4, header.width());
         assertEquals(2, header.height());
-        assertEquals(1, header.frames());
+        assertEquals(1, header.frameCount());
     }
 
     @Test
@@ -76,11 +76,11 @@ class ImageHeadersTest {
         assertEquals(
             3,
             ImageHeaders.read(gif(4, 2, frame(), frame(), frame()))
-                .frames());
+                .frameCount());
         assertEquals(
             2,
             ImageHeaders.read(gif(4, 2, extension(), frame(), frame()))
-                .frames(),
+                .frameCount(),
             "расширение кадром не считается");
     }
 
@@ -107,7 +107,7 @@ class ImageHeadersTest {
 
         ImageHeaders.Header header = ImageHeaders.read(whole);
 
-        assertEquals(2, header.frames(), "второй кадр цел, признака конца нет");
+        assertEquals(2, header.frameCount(), "второй кадр цел, признака конца нет");
     }
 
     @Test
@@ -123,7 +123,7 @@ class ImageHeadersTest {
 
         ImageHeaders.Header header = ImageHeaders.read(hostile);
 
-        assertEquals(1, header.frames(), "лимит остановил обход, насчитанное осталось");
+        assertEquals(1, header.frameCount(), "лимит остановил обход, насчитанное осталось");
     }
 
     @Test
