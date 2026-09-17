@@ -10,7 +10,8 @@ import com.mrleonardos.codecore.internal.config.ImagesSection;
  *
  * <p>
  * Потолок опускается, но не поднимается: настройка задаёт границу безопасности, а не отменяет её.
- * Значение меньше единицы считается незаданным, и тогда действует заводское.
+ * Значение меньше единицы считается незаданным, и тогда действует заводское. Флаг приватных сетей и
+ * список хостов потолками не являются и переходят как написаны.
  */
 public final class ImageBudget {
 
@@ -25,7 +26,10 @@ public final class ImageBudget {
             lowered("maxSize", section.maxSize, ImageLimits.MAX_SIZE, log),
             lowered("maxHandles", section.maxHandles, ImageLimits.MAX_HANDLES, log),
             lowered("connectTimeoutMs", section.connectTimeoutMs, ImageLimits.CONNECT_TIMEOUT_MS, log),
-            lowered("readTimeoutMs", section.readTimeoutMs, ImageLimits.READ_TIMEOUT_MS, log));
+            lowered("readTimeoutMs", section.readTimeoutMs, ImageLimits.READ_TIMEOUT_MS, log),
+            lowered("maxDiskCacheBytes", section.maxDiskCacheBytes, ImageLimits.MAX_DISK_CACHE_BYTES, log),
+            section.blockPrivateNetworks,
+            section.allowedHosts);
     }
 
     private static int lowered(String key, int value, int ceiling, Logger log) {

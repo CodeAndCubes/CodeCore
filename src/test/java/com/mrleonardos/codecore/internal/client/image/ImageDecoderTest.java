@@ -56,6 +56,34 @@ class ImageDecoderTest {
     }
 
     @Test
+    @DisplayName("png с гигантскими размерами в заголовке отвергается до разбора")
+    void pixelBombIsRejectedFromTheHeader() throws IOException {
+        ByteArrayOutputStream png = new ByteArrayOutputStream();
+        png.write(0x89);
+        png.write('P');
+        png.write('N');
+        png.write('G');
+        png.write(new byte[4], 0, 4);
+        png.write(13);
+        png.write(new byte[4], 0, 4);
+        png.write('I');
+        png.write('H');
+        png.write('D');
+        png.write('R');
+        writeInt(png, 30000);
+        writeInt(png, 30000);
+
+        assertThrows(IOException.class, () -> ImageDecoder.decode(png.toByteArray()));
+    }
+
+    private static void writeInt(ByteArrayOutputStream out, int value) {
+        out.write(value >>> 24);
+        out.write(value >>> 16);
+        out.write(value >>> 8);
+        out.write(value);
+    }
+
+    @Test
     @DisplayName("png с прозрачностью не теряет альфу")
     void pngKeepsAlpha() throws IOException {
         BufferedImage source = new BufferedImage(8, 8, BufferedImage.TYPE_INT_ARGB);

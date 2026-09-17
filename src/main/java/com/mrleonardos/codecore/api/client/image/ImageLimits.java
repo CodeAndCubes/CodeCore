@@ -1,5 +1,9 @@
 package com.mrleonardos.codecore.api.client.image;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
 /**
  * Границы, за которые не выходит загрузка картинок.
  *
@@ -10,7 +14,8 @@ package com.mrleonardos.codecore.api.client.image;
  * <p>
  * Константы это заводские потолки безопасности. Секция {@code [images]} главного файла умеет только
  * опустить их: настройка, поднимающая потолок, зажимается обратно с записью в лог. Действующие значения
- * берутся из {@link #current()}.
+ * берутся из {@link #current()}. Ходы в сеть ограничены и по адресам: приватные сети не трогаются вовсе,
+ * а непустой список хостов оставляет только их.
  */
 public final class ImageLimits {
 
@@ -44,6 +49,15 @@ public final class ImageLimits {
      */
     public static final int MAX_HANDLES = 256;
 
+    /**
+     * Сколько места кэш картинок занимает на диске.
+     *
+     * <p>
+     * Свыше этого числа самые давние файлы удаляются. Кэш хранит готовые png и без потолка рос бы
+     * вечно: каждая пара источник-размер это отдельный файл.
+     */
+    public static final int MAX_DISK_CACHE_BYTES = 256 * 1024 * 1024;
+
     private static volatile ImageLimits current = factory();
 
     private final int maxBytes;
@@ -52,15 +66,35 @@ public final class ImageLimits {
     private final int maxHandles;
     private final int connectTimeoutMs;
     private final int readTimeoutMs;
+    private final int maxDiskCacheBytes;
+    private final boolean blockPrivateNetworks;
+    private final List<String> allowedHosts;
 
     public ImageLimits(int maxBytes, int maxSourcePixels, int maxSize, int maxHandles, int connectTimeoutMs,
         int readTimeoutMs) {
+        this(
+            maxBytes,
+            maxSourcePixels,
+            maxSize,
+            maxHandles,
+            connectTimeoutMs,
+            readTimeoutMs,
+            MAX_DISK_CACHE_BYTES,
+            true,
+            Collections.<String>emptyList());
+    }
+
+    public ImageLimits(int maxBytes, int maxSourcePixels, int maxSize, int maxHandles, int connectTimeoutMs,
+        int readTimeoutMs, int maxDiskCacheBytes, boolean blockPrivateNetworks, List<String> allowedHosts) {
         this.maxBytes = maxBytes;
         this.maxSourcePixels = maxSourcePixels;
         this.maxSize = maxSize;
         this.maxHandles = maxHandles;
         this.connectTimeoutMs = connectTimeoutMs;
         this.readTimeoutMs = readTimeoutMs;
+        this.maxDiskCacheBytes = maxDiskCacheBytes;
+        this.blockPrivateNetworks = blockPrivateNetworks;
+        this.allowedHosts = Collections.unmodifiableList(new ArrayList<>(allowedHosts));
     }
 
     /** Заводские потолки: то, что действует, пока конфиг не прочитан. */
@@ -71,7 +105,10 @@ public final class ImageLimits {
             MAX_SIZE,
             MAX_HANDLES,
             CONNECT_TIMEOUT_MS,
-            READ_TIMEOUT_MS);
+            READ_TIMEOUT_MS,
+            MAX_DISK_CACHE_BYTES,
+            true,
+            Collections.<String>emptyList());
     }
 
     /** Действующие пределы: заводские потолки, опущенные настройками. */
@@ -118,5 +155,29 @@ public final class ImageLimits {
     /** Сколько ждать данных. */
     public int readTimeoutMs() {
         return readTimeoutMs;
+    }
+
+    /** Сколько места кэш картинок занимает на диске. */
+    public int maxDiskCacheBytes() {
+        return maxDiskCacheBytes;
+    }
+
+    /**
+     * Не ходить в приватные сети: адрес приходит со стороны, и чужой сервер не должен шарить по внутренней сети игрока.
+     */
+    public boolean blockPrivateNetworks() {
+        return blockPrivateNetworks;
+    }
+
+    /**
+     * Хосты, которые остаются доступны, когда список непуст.
+     *
+     * <p>
+     * Запись без точки допускает только точное имя, запись с точкой впереди допускает и поддомены:
+     * {@code .example.com} открывает и {@code example.com}, и {@code img.example.com}. Список менять
+     * нельзя: его читают фоновые потоки загрузки.
+     */
+    public List<String> allowedHosts() {
+        return allowedHosts;
     }
 }

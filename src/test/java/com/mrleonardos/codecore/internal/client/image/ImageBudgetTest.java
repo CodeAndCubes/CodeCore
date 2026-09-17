@@ -1,6 +1,11 @@
 package com.mrleonardos.codecore.internal.client.image;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.Collections;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -25,6 +30,12 @@ class ImageBudgetTest {
         assertEquals(ImageLimits.MAX_HANDLES, limits.maxHandles());
         assertEquals(ImageLimits.CONNECT_TIMEOUT_MS, limits.connectTimeoutMs());
         assertEquals(ImageLimits.READ_TIMEOUT_MS, limits.readTimeoutMs());
+        assertEquals(ImageLimits.MAX_DISK_CACHE_BYTES, limits.maxDiskCacheBytes());
+        assertTrue(limits.blockPrivateNetworks(), "приватные сети закрыты по умолчанию");
+        assertTrue(
+            limits.allowedHosts()
+                .isEmpty(),
+            "список хостов по умолчанию пуст");
     }
 
     @Test
@@ -74,5 +85,48 @@ class ImageBudgetTest {
 
         assertEquals(ImageLimits.MAX_BYTES, limits.maxBytes());
         assertEquals(ImageLimits.MAX_SIZE, limits.maxSize());
+    }
+
+    @Test
+    @DisplayName("бюджет диска опускается потолком, но не поднимается")
+    void diskBudgetFollowsTheCeiling() {
+        ImagesSection section = new ImagesSection();
+        section.maxDiskCacheBytes = 1024 * 1024;
+
+        assertEquals(
+            1024 * 1024,
+            ImageBudget.of(section, LOG)
+                .maxDiskCacheBytes());
+
+        section.maxDiskCacheBytes = ImageLimits.MAX_DISK_CACHE_BYTES * 4;
+
+        assertEquals(
+            ImageLimits.MAX_DISK_CACHE_BYTES,
+            ImageBudget.of(section, LOG)
+                .maxDiskCacheBytes());
+    }
+
+    @Test
+    @DisplayName("флаг приватных сетей и список хостов переходят как написаны")
+    void flagAndHostsPassThrough() {
+        ImagesSection section = new ImagesSection();
+        section.blockPrivateNetworks = false;
+        section.allowedHosts.add(".example.com");
+
+        ImageLimits limits = ImageBudget.of(section, LOG);
+
+        assertFalse(limits.blockPrivateNetworks());
+        assertEquals(Collections.singletonList(".example.com"), limits.allowedHosts());
+    }
+
+    @Test
+    @DisplayName("список хостов из пределов менять нельзя")
+    void hostsAreUnmodifiable() {
+        ImageLimits limits = ImageLimits.factory();
+
+        assertThrows(
+            UnsupportedOperationException.class,
+            () -> limits.allowedHosts()
+                .add(".example.com"));
     }
 }

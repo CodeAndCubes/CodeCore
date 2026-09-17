@@ -1,8 +1,6 @@
 package com.mrleonardos.codecore.internal.client.avatar;
 
 import java.io.IOException;
-import java.io.InputStream;
-import java.net.HttpURLConnection;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.UUID;
@@ -18,7 +16,6 @@ import com.mrleonardos.codecore.api.client.avatar.AvatarProvider;
 import com.mrleonardos.codecore.api.client.image.ImageLimits;
 import com.mrleonardos.codecore.api.client.image.ImageSource;
 import com.mrleonardos.codecore.internal.client.HttpConnections;
-import com.mrleonardos.codecore.internal.client.LimitedStream;
 
 /**
  * Аватар через промежуточный запрос: сначала json, в нём адрес картинки.
@@ -107,18 +104,8 @@ final class JsonEndpointProvider implements AvatarProvider {
     }
 
     private JsonElement request(String endpoint) throws IOException {
-        HttpURLConnection connection = HttpConnections.open(endpoint);
-        try {
-            if (connection.getResponseCode() != HttpConnections.HTTP_OK) {
-                throw new IOException("Unexpected response " + connection.getResponseCode() + " from " + endpoint);
-            }
-            try (InputStream stream = connection.getInputStream()) {
-                byte[] body = LimitedStream.readAll(stream, MAX_RESPONSE_BYTES, endpoint);
-                return new JsonParser().parse(new String(body, StandardCharsets.UTF_8));
-            }
-        } finally {
-            connection.disconnect();
-        }
+        byte[] body = HttpConnections.read(endpoint, MAX_RESPONSE_BYTES, "application/json");
+        return new JsonParser().parse(new String(body, StandardCharsets.UTF_8));
     }
 
     private String extract(JsonElement root) {

@@ -12,14 +12,17 @@ import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
 
+import com.mrleonardos.codecore.api.client.image.ImageHeaders;
 import com.mrleonardos.codecore.api.client.image.ImageLimits;
 
 /**
  * Разбирает байты в картинку.
  *
  * <p>
- * Размер читается из заголовка до самого разбора: файл в пару сотен килобайт может разворачиваться в
- * сотни мегапикселей, и узнавать об этом уже после выделения памяти поздно.
+ * Размер известных форматов читается из заголовка до самого разбора: файл в пару сотен килобайт может
+ * разворачиваться в сотни мегапикселей, и узнавать об этом уже после выделения памяти поздно. png, jpeg
+ * и gif разбирает {@link ImageHeaders}, у остальных размеров спрашивает ридер, уже найденный для
+ * декодирования.
  *
  * <p>
  * Набор форматов зависит от того, какие декодеры есть в сборке: png, jpeg и gif идут в самой Java, webp —
@@ -30,6 +33,10 @@ final class ImageDecoder {
     private ImageDecoder() {}
 
     static BufferedImage decode(byte[] bytes) throws IOException {
+        ImageHeaders.Header header = ImageHeaders.read(bytes);
+        if (header != null) {
+            rejectHuge(header.width(), header.height());
+        }
         try (ImageInputStream stream = ImageIO.createImageInputStream(new ByteArrayInputStream(bytes))) {
             if (stream == null) {
                 throw new IOException("Cannot open image stream");
@@ -43,15 +50,19 @@ final class ImageDecoder {
             try {
                 reader.setInput(stream, true, true);
                 int index = reader.getMinIndex();
-                long pixels = (long) reader.getWidth(index) * reader.getHeight(index);
-                if (pixels > ImageLimits.current()
-                    .maxSourcePixels()) {
-                    throw new IOException("Image is too large: " + pixels + " pixels");
-                }
+                rejectHuge(reader.getWidth(index), reader.getHeight(index));
                 return reader.read(index);
             } finally {
                 reader.dispose();
             }
+        }
+    }
+
+    private static void rejectHuge(int width, int height) throws IOException {
+        long pixels = (long) width * height;
+        if (pixels > ImageLimits.current()
+            .maxSourcePixels()) {
+            throw new IOException("Image is too large: " + pixels + " pixels");
         }
     }
 

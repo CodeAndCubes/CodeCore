@@ -1,8 +1,6 @@
 package com.mrleonardos.codecore.internal.client.image;
 
 import java.io.IOException;
-import java.io.InputStream;
-import java.net.HttpURLConnection;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -10,18 +8,17 @@ import java.nio.file.Paths;
 import com.mrleonardos.codecore.api.client.image.ImageLimits;
 import com.mrleonardos.codecore.api.client.image.ImageSource;
 import com.mrleonardos.codecore.internal.client.HttpConnections;
-import com.mrleonardos.codecore.internal.client.LimitedStream;
 
 /**
  * Достаёт байты картинки: из сети или с диска.
  *
  * <p>
- * Чтение обрывается, как только превышен предел объёма: заявленная в заголовке длина ничего не гарантирует,
- * а бесконечный ответ иначе съел бы память клиента.
+ * Сетевой путь идёт через общий конвейер соединений: адрес проверяется фильтром, редиректы следуют
+ * вручную и с потолком, а чтение обрывается, как только превышен предел объёма. Заявленная в заголовке
+ * длина ничего не гарантирует, и бесконечный ответ иначе съел бы память клиента.
  */
 final class ImageFetcher {
 
-    private static final String ACCEPT_HEADER = "Accept";
     private static final String ACCEPT = "image/*";
 
     private ImageFetcher() {}
@@ -31,24 +28,11 @@ final class ImageFetcher {
     }
 
     private static byte[] download(String address) throws IOException {
-        ImageLimits limits = ImageLimits.current();
-        HttpURLConnection connection = HttpConnections.open(address);
-        connection.setRequestProperty(ACCEPT_HEADER, ACCEPT);
-        connection.setInstanceFollowRedirects(true);
-
-        try {
-            if (connection.getResponseCode() != HttpConnections.HTTP_OK) {
-                throw new IOException("Unexpected response " + connection.getResponseCode() + " from " + address);
-            }
-            if (connection.getContentLength() > limits.maxBytes()) {
-                throw new IOException("Image at " + address + " declares " + connection.getContentLength() + " bytes");
-            }
-            try (InputStream stream = connection.getInputStream()) {
-                return LimitedStream.readAll(stream, limits.maxBytes(), address);
-            }
-        } finally {
-            connection.disconnect();
-        }
+        return HttpConnections.read(
+            address,
+            ImageLimits.current()
+                .maxBytes(),
+            ACCEPT);
     }
 
     private static byte[] read(Path path) throws IOException {
