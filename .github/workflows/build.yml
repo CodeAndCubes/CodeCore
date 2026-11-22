@@ -33,16 +33,20 @@ jobs:
         run: ./gradlew publishToMavenLocal -Dorg.gradle.java.installations.fromEnv=JAVA_HOME_21_X64,JAVA_HOME_25_X64
         working-directory: CodeSides
       - name: Форматирование и сборка
-        run: ./gradlew spotlessCheck build --stacktrace
+        run: >-
+          ./gradlew spotlessCheck build --stacktrace
+          -Dorg.gradle.java.installations.fromEnv=JAVA_HOME_21_X64,JAVA_HOME_25_X64
         working-directory: mod
       - name: Байткод обязан быть восьмым
-        run: python3 mod/.github/check-bytecode.py mod/build/libs
+        run: python3 mod/.github/check-bytecode.py mod/forge-1.7.10/build/libs
+      - name: Байткод общего модуля тоже восьмой
+        run: python3 mod/.github/check-bytecode.py mod/core/build/libs
       - uses: actions/upload-artifact@v4
         with:
           name: jars
           path: |
-            mod/build/libs/*.jar
-            !mod/build/libs/*-sources.jar
+            mod/forge-1.7.10/build/libs/*.jar
+            !mod/forge-1.7.10/build/libs/*-sources.jar
 
   tests:
     name: Тесты на JDK ${{ matrix.java }}

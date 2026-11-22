@@ -34,10 +34,10 @@ jobs:
         run: ./gradlew publishToMavenLocal -Dorg.gradle.java.installations.fromEnv=JAVA_HOME_21_X64,JAVA_HOME_25_X64
         working-directory: CodeSides
       - name: Сборка
-        run: ./gradlew build --stacktrace
+        run: ./gradlew build --stacktrace -Dorg.gradle.java.installations.fromEnv=JAVA_HOME_21_X64,JAVA_HOME_25_X64
         working-directory: mod
       - name: Байткод обязан читаться на Java 8
-        run: python3 mod/.github/check-bytecode.py mod/build/libs
+        run: python3 mod/.github/check-bytecode.py mod/forge-1.7.10/build/libs
       - name: Отобрать файлы выпуска
         run: bash mod/.github/collect-release.sh mod release
       - name: Выложить

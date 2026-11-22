@@ -1,0 +1,15 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "MIT"
+
+[[mods]]
+modId = "codecoreprobe"
+version = "1.0.0"
+displayName = "CodeCore probe"
+
+[[dependencies.codecoreprobe]]
+modId = "codecore"
+type = "required"
+versionRange = "[1.1,)"
+ordering = "AFTER"
+side = "BOTH"

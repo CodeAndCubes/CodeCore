@@ -11,7 +11,7 @@ mkdir -p "$out"
 id=$(grep -E '^modId *=' "$mod/gradle.properties" | sed -E 's/.*= *//' | tr -d '\r')
 version=$(grep -E '^modVersion *=' "$mod/gradle.properties" | sed -E 's/.*= *//' | tr -d '\r')
 
-for file in "$mod"/build/libs/*.jar; do
+for file in "$mod"/forge-1.7.10/build/libs/*.jar; do
   name=$(basename "$file")
   case "$name" in
     *-sources.jar|*-javadoc.jar|*-dev-preshadow.jar) continue ;;

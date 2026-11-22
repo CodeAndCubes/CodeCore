@@ -1,5 +1,5 @@
-/.gradle/
-/build/
+.gradle/
+build/
 /out/
 /bin/
 /.idea/
@@ -10,7 +10,7 @@
 .project
 /.settings/
 /.vscode/
-/run/
+run/
 /openspec/
 *.md
 !README.md
@@ -20,4 +20,4 @@
 !src/**/*.md
 !.github/**/*.md
 # Логи запусков
-/logs/
+logs/
