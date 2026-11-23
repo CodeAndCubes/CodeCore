@@ -12,6 +12,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiChat;
 import net.minecraft.client.gui.GuiIngameMenu;
 import net.minecraft.client.gui.GuiMainMenu;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.ScreenShotHelper;
@@ -20,6 +22,7 @@ import net.minecraft.world.WorldType;
 
 import org.apache.logging.log4j.Logger;
 
+import cpw.mods.fml.client.FMLClientHandler;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
@@ -82,7 +85,18 @@ public final class DevStage {
                     name,
                     new WorldSettings(0L, WorldSettings.GameType.CREATIVE, false, false, WorldType.FLAT)
                         .enableCommands());
-            }
+            } else if (minecraft.currentScreen instanceof GuiMainMenu && !steps.isEmpty()
+                && steps.peek()
+                    .startsWith("join ")) {
+                        String address = steps.poll()
+                            .substring(5)
+                            .trim();
+                        launched = true;
+                        FMLClientHandler.instance()
+                            .setupServerList();
+                        FMLClientHandler.instance()
+                            .connectToServer(minecraft.currentScreen, new ServerData(address, address));
+                    }
             return;
         }
         if (minecraft.theWorld == null || minecraft.thePlayer == null || pendingShot != null) {
@@ -118,6 +132,19 @@ public final class DevStage {
             minecraft.thePlayer.rotationPitch = Float.parseFloat(angles[1]);
             minecraft.thePlayer.prevRotationYaw = minecraft.thePlayer.rotationYaw;
             minecraft.thePlayer.prevRotationPitch = minecraft.thePlayer.rotationPitch;
+        } else if (step.startsWith("view ")) {
+            minecraft.gameSettings.thirdPersonView = Integer.parseInt(
+                step.substring(5)
+                    .trim());
+        } else if (step.startsWith("fly ")) {
+            minecraft.thePlayer.capabilities.isFlying = "on".equals(
+                step.substring(4)
+                    .trim());
+            minecraft.thePlayer.sendPlayerAbilities();
+        } else if (step.startsWith("walk ")) {
+            hold(minecraft.gameSettings.keyBindForward, step.substring(5));
+        } else if (step.startsWith("sprint ")) {
+            hold(minecraft.gameSettings.keyBindSprint, step.substring(7));
         } else if (step.equals("use")) {
             use(minecraft);
         } else if (step.equals("quit")) {
@@ -127,11 +154,19 @@ public final class DevStage {
         }
     }
 
+    private static void hold(KeyBinding key, String state) {
+        KeyBinding.setKeyBindState(key.getKeyCode(), "on".equals(state.trim()));
+    }
+
     private void use(Minecraft minecraft) {
         MovingObjectPosition target = minecraft.objectMouseOver;
         ItemStack held = minecraft.thePlayer.getHeldItem();
-        if (target == null || target.typeOfHit != MovingObjectPosition.MovingObjectType.BLOCK || held == null) {
-            log.warn("Dev stage use: nothing to use or no block in sight");
+        if (held == null) {
+            log.warn("Dev stage use: nothing in hand");
+            return;
+        }
+        if (target == null || target.typeOfHit != MovingObjectPosition.MovingObjectType.BLOCK) {
+            minecraft.playerController.sendUseItem(minecraft.thePlayer, minecraft.theWorld, held);
             return;
         }
         minecraft.playerController.onPlayerRightClick(
