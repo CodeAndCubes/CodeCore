@@ -3,14 +3,30 @@ package com.mrleonardos.codecore.internal.text;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 class TextsTest {
 
-    @AfterEach
-    void restoreDefaultLanguage() {
-        Texts.language(Texts.DEFAULT_LANGUAGE);
+    @Test
+    void theRecipientLanguageHoldsOnlyInsideItsWork() {
+        String inside = Texts.within("ru_RU", () -> Texts.current()
+            .find("texttest.message.one", "старт")
+            .orElse(""));
+
+        assertEquals("Дом старт поставлен", inside);
+        assertEquals(Texts.DEFAULT_LANGUAGE, Texts.current()
+            .language());
+    }
+
+    @Test
+    void nestedRecipientsRestoreTheOuterOne() {
+        String outer = Texts.within("ru_RU", () -> {
+            Texts.within("en_US", () -> {});
+            return Texts.current()
+                .language();
+        });
+
+        assertEquals("ru_RU", outer);
     }
 
     @Test
@@ -99,27 +115,18 @@ class TextsTest {
     }
 
     @Test
-    void theCurrentTranslatorFollowsTheSetting() {
-        assertEquals(
-            Texts.DEFAULT_LANGUAGE,
-            Texts.current()
-                .language());
-
-        Texts.language("ru_RU");
-
+    void eachRecipientGetsItsOwnTables() {
         assertEquals(
             "Подставлять нечего",
-            Texts.current()
+            Texts.within("ru_RU", () -> Texts.current()
                 .find("texttest.message.plain")
-                .orElse(""));
-
-        Texts.language(Texts.DEFAULT_LANGUAGE);
+                .orElse("")));
 
         assertEquals(
             "Nothing to fill in",
             Texts.current()
                 .find("texttest.message.plain")
                 .orElse(""),
-            "смена языка сбрасывает прочитанные таблицы, а не подмешивает их друг в друга");
+            "строка для другого получателя не подмешивает русскую таблицу в английскую");
     }
 }

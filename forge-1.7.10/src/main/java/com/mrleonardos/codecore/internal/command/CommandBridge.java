@@ -18,6 +18,7 @@ import com.mrleonardos.codecore.api.command.CommandNode;
 import com.mrleonardos.codecore.api.command.CommandSender;
 import com.mrleonardos.codecore.api.service.PermissionService;
 import com.mrleonardos.codecore.platform.Senders;
+import com.mrleonardos.codecore.platform.ServerTexts;
 
 /**
  * Показывает дерево команд ядра как обычную команду Minecraft.
@@ -57,6 +58,13 @@ public final class CommandBridge implements ICommand {
 
     @Override
     public void processCommand(ICommandSender sender, String[] args) {
+        ServerTexts.as(sender, () -> {
+            run(sender, args);
+            return null;
+        });
+    }
+
+    private void run(ICommandSender sender, String[] args) {
         CommandSender caller = Senders.of(sender);
         CommandNode node = root;
         int cursor = 0;
@@ -93,6 +101,10 @@ public final class CommandBridge implements ICommand {
 
     @Override
     public List<String> addTabCompletionOptions(ICommandSender sender, String[] args) {
+        return ServerTexts.as(sender, () -> complete(sender, args));
+    }
+
+    private List<String> complete(ICommandSender sender, String[] args) {
         CommandSender caller = Senders.of(sender);
         CommandNode node = root;
         int cursor = 0;

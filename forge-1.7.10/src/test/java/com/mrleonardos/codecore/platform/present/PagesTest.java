@@ -285,10 +285,9 @@ class PagesTest {
     }
 
     @Test
-    @DisplayName("служебные слова переводятся выбранным языком линейки")
+    @DisplayName("служебные слова переводятся языком того, кому уходит строка")
     void serviceWordsFollowChosenLanguage() {
-        Texts.language("ru_RU");
-        try {
+        Texts.within("ru_RU", () -> {
             Pages pages = Pages.of(rows(5), 2);
             List<IChatComponent> footer = pages.card(2, "Регионы", "/rg list %d")
                 .build()
@@ -304,9 +303,7 @@ class PagesTest {
                 "Страница 2 из 3",
                 pages.plainLines(2, "Регионы")
                     .get(3));
-        } finally {
-            Texts.language(Texts.DEFAULT_LANGUAGE);
-        }
+        });
     }
 
     private static List<IChatComponent> footer(int totalRows, int pageSize, int number) {

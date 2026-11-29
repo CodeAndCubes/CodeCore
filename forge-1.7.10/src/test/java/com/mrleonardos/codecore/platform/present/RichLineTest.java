@@ -267,18 +267,15 @@ class RichLineTest {
     }
 
     @Test
-    @DisplayName("метки переводятся выбранным языком линейки")
+    @DisplayName("метки переводятся языком того, кому уходит строка")
     void labelsFollowChosenLanguage() {
-        Texts.language("ru_RU");
-        try {
-            assertEquals(
+        Texts.within(
+            "ru_RU",
+            () -> assertEquals(
                 "Назад",
                 RichLine.of()
                     .label("codecore.present.pages.back")
-                    .plain());
-        } finally {
-            Texts.language(Texts.DEFAULT_LANGUAGE);
-        }
+                    .plain()));
     }
 
     private static String joinPlain(List<IChatComponent> pieces) {

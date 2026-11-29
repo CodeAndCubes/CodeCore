@@ -26,6 +26,7 @@ import com.mrleonardos.codecore.internal.net.CorePackets;
 import com.mrleonardos.codecore.internal.permission.adapter.ForgeEssentialsAdapter;
 import com.mrleonardos.codecore.internal.permission.adapter.UltraMineAdapter;
 import com.mrleonardos.codecore.internal.schedule.ForgeTicks;
+import com.mrleonardos.codecore.internal.text.ChatLanguages;
 
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.Mod;
@@ -96,6 +97,9 @@ public final class CodeCoreMod {
         FMLCommonHandler.instance()
             .bus()
             .register(new AssetPlayerEvents(runtime.assetServer()));
+        FMLCommonHandler.instance()
+            .bus()
+            .register(new ChatLanguages());
         side.install(runtime);
     }
 

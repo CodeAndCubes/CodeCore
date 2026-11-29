@@ -5,6 +5,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 
 /**
  * Перевод строк на стороне сервера.
@@ -15,9 +16,11 @@ import java.util.concurrent.ConcurrentHashMap;
  * же ключом. Строку собирает сервер и шлёт готовой.
  *
  * <p>
- * Язык берётся из главного файла линейки, файлы читаются из ресурсов модов по первому звену ключа:
- * {@code codeessentials.message.x} лежит в {@code /assets/codeessentials/lang/}. Выбранный язык ложится
- * поверх {@code en_US}, поэтому недопереведённый файл оставляет английскую строку, а не ключ.
+ * Язык берётся у того, кому строка уходит: платформа ставит его на время команды игрока и перед
+ * отправкой сообщения в канал игрока. Без получателя (консоль, лог) строка английская.
+ * Файлы читаются из ресурсов модов по первому звену ключа: {@code codeessentials.message.x} лежит в
+ * {@code /assets/codeessentials/lang/}. Язык ложится поверх {@code en_US}, поэтому недопереведённый файл
+ * оставляет английскую строку, а не ключ.
  */
 public final class Texts {
 
@@ -26,7 +29,8 @@ public final class Texts {
 
     private static final Object[] EMPTY = new Object[0];
 
-    private static volatile Texts current = new Texts(DEFAULT_LANGUAGE);
+    private static final Map<String, Texts> BY_LANGUAGE = new ConcurrentHashMap<>();
+    private static final ThreadLocal<String> RECIPIENT = new ThreadLocal<>();
 
     private final Map<String, Map<String, String>> tables = new ConcurrentHashMap<>();
     private final String language;
@@ -35,14 +39,35 @@ public final class Texts {
         this.language = normalized(language);
     }
 
-    /** Текущий переводчик сервера. */
+    /** Переводчик на язык того, кому сейчас собирается строка. */
     public static Texts current() {
-        return current;
+        String recipient = RECIPIENT.get();
+        return of(recipient != null ? recipient : DEFAULT_LANGUAGE);
     }
 
-    /** Сменить язык: таблицы читаются заново при первом обращении. */
-    public static void language(String language) {
-        current = new Texts(language);
+    public static Texts of(String language) {
+        return BY_LANGUAGE.computeIfAbsent(normalized(language), Texts::new);
+    }
+
+    public static <T> T within(String language, Supplier<T> work) {
+        String previous = RECIPIENT.get();
+        RECIPIENT.set(normalized(language));
+        try {
+            return work.get();
+        } finally {
+            if (previous == null) {
+                RECIPIENT.remove();
+            } else {
+                RECIPIENT.set(previous);
+            }
+        }
+    }
+
+    public static void within(String language, Runnable work) {
+        within(language, () -> {
+            work.run();
+            return null;
+        });
     }
 
     /** Имя языка в виде имени файла перевода. */
