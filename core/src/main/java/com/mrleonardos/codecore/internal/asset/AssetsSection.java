@@ -26,14 +26,14 @@ public final class AssetsSection {
     public int chunkBytes = 24_576;
 
     @Comment("Сколько кусков одному игроку уходит за тик сервера.")
-    public int chunksPerTickPerPlayer = 2;
+    public int chunksPerTickPerPlayer = 6;
 
     @Comment("Сколько файлов одному игроку передаётся одновременно. Остальные ждут очереди.")
-    public int maxConcurrentTransfersPerPlayer = 2;
+    public int maxConcurrentTransfersPerPlayer = 6;
 
     @Comment({ "Сколько запросов файлов от одного игрока сервер принимает в минуту.",
         "Лишние не отклоняются, а ждут следующей минуты." })
-    public int requestsPerMinute = 120;
+    public int requestsPerMinute = 1000;
 
     @Comment({ "Сколько мегабайт занимает кэш скачанных файлов на клиенте.",
         "Когда больше, уходят файлы, к которым дольше всего не обращались." })
