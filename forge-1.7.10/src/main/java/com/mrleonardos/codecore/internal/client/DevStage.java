@@ -1,6 +1,7 @@
 package com.mrleonardos.codecore.internal.client;
 
 import java.io.IOException;
+import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
@@ -12,6 +13,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiChat;
 import net.minecraft.client.gui.GuiIngameMenu;
 import net.minecraft.client.gui.GuiMainMenu;
+import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.item.ItemStack;
@@ -141,6 +143,8 @@ public final class DevStage {
                 step.substring(4)
                     .trim());
             minecraft.thePlayer.sendPlayerAbilities();
+        } else if (step.startsWith("click ")) {
+            click(minecraft, step.substring(6));
         } else if (step.startsWith("walk ")) {
             hold(minecraft.gameSettings.keyBindForward, step.substring(5));
         } else if (step.startsWith("sprint ")) {
@@ -151,6 +155,28 @@ public final class DevStage {
             minecraft.shutdown();
         } else {
             log.warn("Dev stage does not know step {}", step);
+        }
+    }
+
+    private void click(Minecraft minecraft, String at) {
+        GuiScreen screen = minecraft.currentScreen;
+        if (screen == null) {
+            log.warn("Dev stage click: no screen is open");
+            return;
+        }
+        String[] parts = at.trim()
+            .split(" +");
+        int x = Integer.parseInt(parts[0]);
+        int y = Integer.parseInt(parts[1]);
+        try {
+            Method press = GuiScreen.class.getDeclaredMethod("mouseClicked", int.class, int.class, int.class);
+            Method release = GuiScreen.class.getDeclaredMethod("mouseMovedOrUp", int.class, int.class, int.class);
+            press.setAccessible(true);
+            release.setAccessible(true);
+            press.invoke(screen, x, y, 0);
+            release.invoke(screen, x, y, 0);
+        } catch (ReflectiveOperationException failure) {
+            log.warn("Dev stage click failed: {}", failure.toString());
         }
     }
 
