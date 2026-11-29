@@ -10,11 +10,11 @@ CodeChat и остальные.
 
 | Файл | Куда |
 |---|---|
-| `CodeCore-1.2.0-server.jar` | `mods/` сервера |
-| `CodeCore-1.2.0-client.jar` | `mods/` клиента |
-| `codecore-1.2.0-api.jar` | тем, кто пишет свой мод или провайдер: компиляция, на сервер не нужен |
-| `codecore-1.2.0-platform.jar` | им же, когда нужны хелперы с типами игры |
-| `codecore-1.2.0-dev.jar` | им же: deobf-версия для dev-запусков |
+| `CodeCore-1.2.1-server.jar` | `mods/` сервера |
+| `CodeCore-1.2.1-client.jar` | `mods/` клиента |
+| `codecore-1.2.1-api.jar` | тем, кто пишет свой мод или провайдер: компиляция, на сервер не нужен |
+| `codecore-1.2.1-platform.jar` | им же, когда нужны хелперы с типами игры |
+| `codecore-1.2.1-dev.jar` | им же: deobf-версия для dev-запусков |
 
 Клиентская часть обязательна: ядро не объявляет `acceptableRemoteVersions`, и сервер не пускает игрока
 без неё. Java 8 или 17 и 21 под lwjgl3ify, Minecraft 1.7.10, Forge 10.13.4.1614.
@@ -45,8 +45,8 @@ Java 8 через Jabel. Готовый мод работает на обычн�
 постраничники. Этот артефакт берут `compileOnly` и только слои платформы соседних модов:
 
 ```groovy
-compileOnly 'com.mrleonardos.codecore:CodeCore:1.2.0:api'
-compileOnly 'com.mrleonardos.codecore:CodeCore:1.2.0:platform'
+compileOnly 'com.mrleonardos.codecore:CodeCore:1.2.1:api'
+compileOnly 'com.mrleonardos.codecore:CodeCore:1.2.1:platform'
 ```
 
 ### Шум в dev-запуске
@@ -281,7 +281,7 @@ prefix = "&c[A] "
 | Имя в `[owners]` | Как берутся права | Оговорка |
 |---|---|---|
 | `luckperms` | кэш прав пользователя (`getCachedData`), группа из `getPrimaryGroup`, мета из `getMetaValue` | незагруженный пользователь считается бесправным |
-| `ultramine` | `PermissionHandler.hasGlobally` и `getMeta` по нику | ник берётся у игроков в сети и из кэша профилей сервера |
+| `ultramine` | сервис `Permissions` нового ядра (`ultramine_core`) с тем провайдером, что поставил мод прав сервера; на старом ядре `PermissionHandler.hasGlobally` и `getMeta`. Всё по нику | ник берётся у игроков в сети и из кэша профилей сервера |
 | `forgeessentials` | `APIRegistry.perms`: `checkUserPermission`, `getPrimaryGroup` и `getUserPermissionProperty` по паре из uuid и ника | поле пустует, пока модуль прав FE не поднялся, поэтому читается перед каждым вопросом; сроков, треков и контекстов в его api нет вовсе |
 
 Ни один из трёх не умеет контексты, временные выдачи и треки: этих умений у роли они не закрывают.
